@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Assist</title>
+
+        <script type="importmap">
+            {
+                "imports": {
+                    "@ricky0123/vad-web": "https://esm.sh/@ricky0123/vad-web",
+                    "alpinejs": "https://esm.sh/alpinejs"
+                }
+            }
+        </script>
+        <script src="vendor/cactus/cactus.js"></script>
+        <script src="index.js" type="module"></script>
+    </head>
+
+    <body x-data="app">
+        <p x-text="state"></p>
+        <button @click="startVad">Start</button>
+    </body>
+</html>

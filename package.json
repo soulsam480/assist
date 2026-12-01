@@ -1,0 +1,19 @@
+{
+    "name": "assist",
+    "module": "src/index.js",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "bunx serve src -l 3001 & caddy run"
+    },
+    "devDependencies": {
+        "@types/bun": "latest"
+    },
+    "peerDependencies": {
+        "typescript": "^7"
+    },
+    "dependencies": {
+        "@huggingface/transformers": "^4.3.2",
+        "@ricky0123/vad-web": "^0.0.31"
+    }
+}
