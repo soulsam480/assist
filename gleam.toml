@@ -1,0 +1,24 @@
+name = "assist"
+version = "1.0.0"
+licences = ["MIT"]
+target = "javascript"
+
+[repository]
+type = "github"
+user = "soulsam480"
+repo = "assist"
+
+links = [
+  { title = "GitHub", href = "https://github.com/soulsam480/assist" },
+]
+
+[dependencies]
+gleam_stdlib = ">= 1.0.3 and < 2.0.0"
+gossamer = ">= 10.0.0 and < 11.0.0"
+gleam_fetch = ">= 1.4.1 and < 2.0.0"
+gleam_http = ">= 4.5.0 and < 5.0.0"
+gleam_javascript = ">= 1.0.1 and < 2.0.0"
+
+[javascript]
+typescript_declarations = true
+source_maps = true

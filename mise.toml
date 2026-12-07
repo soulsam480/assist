@@ -1,0 +1,10 @@
+[tools]
+gleam = "1.17.0"
+
+[tasks.gleam-build]
+description = "build gleam source"
+run = "gleam build"
+
+[tasks.dev]
+description = "Run dev server"
+run = "mise watch gleam-build --watch src --exts gleam -d 200ms & bunx serve public -l 3001 & caddy run"

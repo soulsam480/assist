@@ -3,15 +3,14 @@
 		// Environment setup & latest features
 		"lib": [
 			"ESNext",
+			"WebWorker",
+			"DOM"
 		],
 		"target": "ESNext",
 		"module": "Preserve",
 		"moduleDetection": "force",
 		"jsx": "react-jsx",
 		"allowJs": true,
-		"types": [
-			"bun"
-		],
 		// Bundler mode
 		"moduleResolution": "bundler",
 		"allowImportingTsExtensions": true,
@@ -29,6 +28,6 @@
 		"noPropertyAccessFromIndexSignature": false
 	},
 	"include": [
-		"src/*"
+		"public/*"
 	]
 }
