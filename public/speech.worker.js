@@ -1,26 +1,52 @@
 // @ts-check
+
+import createCactus from '/vendor/cactus/cactus.mjs'
+import {
+    KokoroTTS,
+    TextSplitterStream
+} from 'https://esm.sh/kokoro-js?bundle=false'
+
 const scope = globalThis
 
+// const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX'
+
+const KOKORO_MODEL_ID = 'viswamaicoe/vachik-bhava-indic-82M'
+
 /**  @type {CactusModule | null} */
-let _engine = null
-/** @type {import('./cactus.d.ts').CactusASR | null} */
+let _cactus = null
+/** @type {import('./cactus').CactusASR | null} */
 let asr = null
+
+/** @type {import('kokoro-js').KokoroTTS |null} */
+let _kokoro = null
 
 let isLoadingRuntime = false
 let capacity = 1 << 18
-let hasSpeechLoaded = false
+
+// STATE
 
 /**
- * @type {number}
+ * @type {TextSplitterStream | null}
  */
-let output
+let splitter = null
+/**
+ * @type {ReturnType<KokoroTTS['stream']> | null}
+ */
+let stream = null
 
-function engine() {
-    if (_engine === null) {
+function cactus() {
+    if (_cactus === null) {
         throw new Error('Engine not initialized')
     }
 
-    return _engine
+    return _cactus
+}
+
+function kokoro() {
+    if (_kokoro === null) {
+        throw new Error('Kokoro not init')
+    }
+    return _kokoro
 }
 
 /**
@@ -31,46 +57,74 @@ async function handle(event) {
 
     switch (data.type) {
         case 'init': {
-            if (isLoadingRuntime || _engine) {
+            if (isLoadingRuntime || _cactus) {
                 return true
             }
 
             isLoadingRuntime = true
 
-            _engine = await createCactusRuntime()
+            await Promise.all([initCactus(), initKokoro()])
 
             isLoadingRuntime = false
-
-            output = engine()._malloc(capacity)
-
-            if (!output) {
-                throw new Error('Insufficient memory')
-            }
-
-            asr = createASR(engine())
-
-            return true
-        }
-
-        case 'load_speech': {
-            if (hasSpeechLoaded) {
-                return false
-            }
-
-            await loadModel(engine(), 'akshar-v4')
-            hasSpeechLoaded = true
 
             return true
         }
 
         case 'transcribe': {
-            if (!hasSpeechLoaded || !asr) {
+            if (!asr) {
                 throw new Error('Speech not loaded')
             }
 
             const pcm = data.data.pcm
 
             return asr.transcribe(pcm, { language: 'en' })
+        }
+
+        case 'speech_start': {
+            if (splitter) {
+                throw new Error('cancel stream first')
+            }
+
+            splitter = new TextSplitterStream()
+            stream = kokoro().stream(splitter, {
+                speed: 0.8,
+                voice: 'af_bella'
+            })
+
+            ;(async () => {
+                for await (const { text, phonemes: _, audio } of stream) {
+                    scope.postMessage({
+                        type: 'speech_output',
+                        ok: true,
+                        data: { text, result: audio }
+                    })
+                }
+            })()
+
+            return true
+        }
+
+        case 'speech_chunk': {
+            if (!splitter) {
+                throw new Error('no stream')
+            }
+
+            const { chunk } = data.data
+
+            if (!chunk) {
+                throw new Error('No chunk')
+            }
+
+            splitter?.push(chunk)
+
+            return true
+        }
+
+        case 'speech_close': {
+            splitter?.close()
+            splitter = null
+
+            return true
         }
 
         default:
@@ -88,6 +142,7 @@ scope.addEventListener('message', async event => {
             data: outcome
         })
     } catch (error) {
+        console.log(error)
         scope.postMessage({
             type: event.data.type,
             ok: false,
@@ -96,26 +151,35 @@ scope.addEventListener('message', async event => {
     }
 })
 
-async function createCactusRuntime() {
-    const [loader, wasmResponse] = await Promise.all([
-        fetch('vendor/cactus/cactus.js'),
-        fetch('vendor/cactus/cactus.wasm')
-    ])
+async function initCactus() {
+    _cactus = await createCactusRuntime()
 
-    const scope2 = globalThis
-    const url = URL.createObjectURL(
-        new Blob([await loader.text()], { type: 'text/javascript' })
-    )
-    try {
-        scope2.importScripts(url)
-    } finally {
-        URL.revokeObjectURL(url)
+    const output = cactus()._malloc(capacity)
+
+    if (!output) {
+        throw new Error('Insufficient memory')
     }
+
+    asr = createASR(cactus())
+    await loadModel(cactus(), 'akshar-v4')
+}
+
+async function initKokoro() {
+    _kokoro = await KokoroTTS.from_pretrained(KOKORO_MODEL_ID, {
+        dtype: 'fp32',
+        device: 'webgpu'
+    })
+}
+
+// ----
+
+async function createCactusRuntime() {
+    const wasmResponse = await fetch('vendor/cactus/cactus.wasm')
 
     if (wasmResponse.ok) {
         const wasm = await wasmResponse.arrayBuffer()
 
-        return await scope2.createCactus({ wasmBinary: wasm })
+        return await createCactus({ wasmBinary: wasm })
     }
 
     throw new Error('Unable to ')
@@ -152,7 +216,7 @@ async function loadModel(engine, model) {
 
 /**
  * @param {CactusModule} engine
- * @returns {import('./cactus.d.ts').CactusASR}
+ * @returns {import('./cactus').CactusASR}
  */
 function createASR(engine) {
     const transcribe = engine.cwrap('cactus_transcribe', 'number', [
